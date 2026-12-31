@@ -14,14 +14,20 @@ import (
 	"github.com/mmcdole/gofeed"
 )
 
-func updateFeedFromURL(url string, staticDir string, host string, jobs chan<- Job) error {
+func updateFeedFromFile(filename string, staticDir string, host string, jobs chan<- Job) error {
+	file, err := os.Open(filename)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+
 	fp := gofeed.NewParser()
-	feed, err := fp.ParseURL(url)
+	oldfeed, err := fp.Parse(file)
 	if err != nil {
 		return err
 	}
 
-	err = UpdateFeed(feed, staticDir, host, jobs)
+	err = updateFeedFromURL(oldfeed.Link, staticDir, host, jobs)
 	if err != nil {
 		return err
 	}
@@ -29,11 +35,26 @@ func updateFeedFromURL(url string, staticDir string, host string, jobs chan<- Jo
 	return nil
 }
 
-func UpdateFeed(feed *gofeed.Feed, staticDir string, serverHost string, jobs chan<- Job) error {
+func updateFeedFromURL(url string, staticDir string, host string, jobs chan<- Job) error {
+	fp := gofeed.NewParser()
+	feed, err := fp.ParseURL(url)
+	if err != nil {
+		return err
+	}
+
+	err = UpdateFeed(feed, url, staticDir, host, jobs)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func UpdateFeed(feed *gofeed.Feed, url string, staticDir string, serverHost string, jobs chan<- Job) error {
 	// TODO add any other fields that need to be in finished RSS feed
 	localfeed := &feedhub.Feed{
 		Title:       feed.Title,
-		Link:        &feedhub.Link{Href: feed.FeedLink},
+		Link:        &feedhub.Link{Href: url},
 		Description: feed.Description,
 		Copyright:   feed.Copyright,
 		Image: &feedhub.Image{
@@ -51,6 +72,7 @@ func UpdateFeed(feed *gofeed.Feed, staticDir string, serverHost string, jobs cha
 	feedDir := path.Join(staticDir, feedSlug)
 	os.MkdirAll(feedDir, os.ModePerm)
 
+	// TODO add logic to not update if items have been removed (e.g. if podcast gets deleted)
 	// Add all items to the new feed
 	for i, item := range feed.Items {
 		if len(item.Enclosures) != 1 {

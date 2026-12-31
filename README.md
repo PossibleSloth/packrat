@@ -23,8 +23,14 @@ The `docker-compose.yml` file is written for deploying the app on a Synology NAS
 ## Deployment
 
 ```
-docker build -t sl0th/packrat:latest .
-docker push docker.io/sl0th/packrat:latest
+make build
+make push
+make release
+```
+
+On the synology NAS, might need to manually trigger the container update check:
+```
+sudo /var/packages/ContainerManager/target/tool/image_upgradable_checker
 ```
 
 ## Improvement ideas ##

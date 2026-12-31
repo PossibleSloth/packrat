@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"os"
+	"path"
 	"time"
 )
 
@@ -26,6 +28,39 @@ func handleUpdateFeed(logger *slog.Logger, config Config, jobs chan<- Job) http.
 				w.Write([]byte("error"))
 				w.WriteHeader(http.StatusBadRequest)
 				return
+			}
+			w.WriteHeader(http.StatusAccepted)
+		},
+	)
+}
+
+func handleUpdateAll(logger *slog.Logger, config Config, jobs chan<- Job) http.Handler {
+	return http.HandlerFunc(
+		func(w http.ResponseWriter, r *http.Request) {
+
+			feeds, err := os.ReadDir(config.StaticDir)
+			if err != nil {
+				logger.Error("error reading feeds", "error", err.Error())
+				w.Write([]byte("error"))
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+
+			for _, feed := range feeds {
+				if !feed.IsDir() {
+					continue
+				}
+
+				err = updateFeedFromFile(
+					path.Join(config.StaticDir, feed.Name(), "feed.xml"),
+					config.StaticDir,
+					config.ServerHost,
+					jobs,
+				)
+
+				if err != nil {
+					logger.Error("error updating feed", "error", err.Error(), "feed", feed.Name())
+				}
 			}
 			w.WriteHeader(http.StatusAccepted)
 		},

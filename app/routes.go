@@ -16,5 +16,6 @@ func addRoutes(
 	mux.Handle("/api/feeds", handleUpdateFeed(logger, config, jobs))
 	mux.Handle("/api/status", handleGetStatus(logger, jobs))
 	mux.Handle("/stream/{feed}", handleStream(config))
+	mux.Handle("/updateall", handleUpdateAll(logger, config, jobs))
 	mux.Handle("/healthz", handleHealthzPlease(logger))
 }
