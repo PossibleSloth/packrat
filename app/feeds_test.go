@@ -11,6 +11,8 @@ import (
 	"github.com/possiblesloth/packrat/app"
 )
 
+const TEST_URL = "http://something.com/feed.xml"
+
 func TestFeedUpdate(t *testing.T) {
 	path := filepath.Join("testdata", "feed.xml")
 	file, err := os.Open(path)
@@ -39,7 +41,24 @@ func TestFeedUpdate(t *testing.T) {
 		wg.Done()
 	}()
 
-	app.UpdateFeed(feed, localDir, "tombstone", jobs)
+	app.UpdateFeed(feed, TEST_URL, localDir, "tombstone", jobs)
 	close(jobs)
 	wg.Wait()
+
+	outfile, err := os.Open(filepath.Join(localDir, "my-brother-my-brother-and-me", "feed.xml"))
+	if err != nil {
+		t.Error(err)
+	}
+
+	newfeed, err := gofeed.NewParser().Parse(outfile)
+
+	// test that all items were copied
+	if len(feed.Items) != len(newfeed.Items) {
+		t.Errorf("input and output feed had different numbers of items")
+	}
+
+	// test if link is set to given URL instead of value from feed
+	if newfeed.Link != TEST_URL {
+		t.Errorf("link was not set to input url")
+	}
 }
